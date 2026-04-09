@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiMes — Gestor de Gastos</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="app-header">
+    <div class="header-inner">
+
+      <div class="brand">
+        <span class="brand-icon">◈</span>
+        <span class="brand-name">MiMes</span>
+      </div>
+
+      <div class="month-selector">
+        <button class="month-btn" id="prevMonth" aria-label="Mes anterior">‹</button>
+        <span class="month-label" id="monthLabel"></span>
+        <button class="month-btn" id="nextMonth" aria-label="Mes siguiente">›</button>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-export" id="exportPdfBtn">⬇ PDF</button>
+        <button class="btn-ghost"  id="clearAllBtn">Limpiar mes</button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ===================== MAIN ===================== -->
+  <main class="app-main">
+
+    <!-- FILA 1: Resumen financiero -->
+    <section class="summary-strip">
+
+      <div class="summary-card income-card">
+        <span class="summary-label">Ingresos del mes</span>
+        <div class="summary-amount" id="summaryIncome">$ 0,00</div>
+        <button class="edit-income-btn" id="editIncomeBtn">✎ Editar ingreso</button>
+      </div>
+
+      <div class="summary-card expenses-card">
+        <span class="summary-label">Total gastado</span>
+        <div class="summary-amount" id="summaryExpenses">$ 0,00</div>
+      </div>
+
+      <div class="summary-card balance-card" id="balanceCard">
+        <span class="summary-label">Saldo disponible</span>
+        <div class="summary-amount" id="summaryBalance">$ 0,00</div>
+        <div class="balance-bar-wrap">
+          <div class="balance-bar" id="balanceBar"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- FILA 2: Panel lateral + panel principal -->
+    <div class="content-grid">
+
+      <!-- PANEL IZQUIERDO -->
+      <aside class="side-panel">
+
+        <!-- Formulario: nuevo gasto -->
+        <section class="card">
+          <h2 class="card-title">
+            <span class="card-icon">+</span> Nuevo gasto
+          </h2>
+
+          <div class="form-group">
+            <label class="form-label" for="expDesc">Descripción</label>
+            <input type="text" class="form-input" id="expDesc"
+                   placeholder="Ej: almuerzo, Netflix, colectivo…" maxlength="80" />
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="expAmount">Monto</label>
+              <input type="number" class="form-input" id="expAmount"
+                     placeholder="0,00" min="0" step="0.01" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="expDate">Fecha</label>
+              <input type="date" class="form-input" id="expDate" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="expCategorySelect">Categoría</label>
+            <div class="cat-combo">
+              <select class="form-input" id="expCategorySelect">
+                <option value="">— Sin categoría —</option>
+                <option value="Alimentación">🍔 Alimentación</option>
+                <option value="Transporte">🚌 Transporte</option>
+                <option value="Salud">🏥 Salud</option>
+                <option value="Entretenimiento">🎮 Entretenimiento</option>
+                <option value="Suscripciones">📱 Suscripciones</option>
+                <option value="Hogar">🏠 Hogar</option>
+                <option value="Educación">📚 Educación</option>
+                <option value="Ropa">👗 Ropa</option>
+                <option value="Otro">📦 Otro</option>
+                <option value="custom">✏️ Personalizar…</option>
+              </select>
+              <input type="text" class="form-input hidden" id="expCategoryCustom"
+                     placeholder="Escribí la categoría" maxlength="40" />
+            </div>
+          </div>
+
+          <p class="form-error hidden" id="formError">
+            ⚠ Completá la descripción, el monto y la fecha.
+          </p>
+
+          <button class="btn-primary btn-full" id="addExpenseBtn">
+            Agregar gasto
+          </button>
+        </section>
+
+        <!-- Gastos hormiga -->
+        <section class="card">
+          <h2 class="card-title">
+            <span class="card-icon">🐜</span> Gastos hormiga
+          </h2>
+          <p class="ant-subtitle">Gastos con la misma descripción repetidos 2+ veces</p>
+          <div id="antList" class="ant-list">
+            <p class="empty-hint">Sin gastos repetidos este mes.</p>
+          </div>
+        </section>
+
+        <!-- Ahorros -->
+        <section class="card">
+          <h2 class="card-title">
+            <span class="card-icon">🏦</span> Mis ahorros
+            <span class="savings-total-badge" id="savingsTotal">$ 0,00</span>
+          </h2>
+
+          <p class="savings-pct" id="savingsPct"></p>
+
+          <div class="savings-bar-wrap">
+            <div class="savings-bar" id="savingsBar"></div>
+          </div>
+
+          <div class="savings-form">
+            <div class="form-group">
+              <label class="form-label" for="savingName">Cuenta / descripción</label>
+              <input type="text" class="form-input" id="savingName"
+                     placeholder="Ej: Mercado Pago, BBVA, colchón…" maxlength="60" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="savingType">Tipo</label>
+                <select class="form-input" id="savingType">
+                  <option value="banco">🏦 Cuenta bancaria</option>
+                  <option value="virtual">📲 Billetera virtual</option>
+                  <option value="efectivo">💵 Efectivo</option>
+                  <option value="otro">📦 Otro</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="savingAmount">Monto</label>
+                <input type="number" class="form-input" id="savingAmount"
+                       placeholder="0,00" min="0" step="0.01" />
+              </div>
+            </div>
+            <button class="btn-primary btn-full" id="addSavingBtn">
+              + Agregar ahorro
+            </button>
+          </div>
+
+          <div id="savingsList" class="savings-list"></div>
+        </section>
+
+      </aside>
+
+      <!-- PANEL PRINCIPAL -->
+      <section class="main-panel">
+
+        <!-- Barra de filtros -->
+        <div class="toolbar">
+          <div class="filter-group">
+            <label class="form-label small" for="filterCategory">Categoría</label>
+            <select class="form-input small" id="filterCategory">
+              <option value="">Todas las categorías</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="form-label small" for="sortBy">Ordenar por</label>
+            <select class="form-input small" id="sortBy">
+              <option value="date-desc">Fecha ↓ (más reciente)</option>
+              <option value="date-asc">Fecha ↑ (más antiguo)</option>
+              <option value="amount-desc">Monto ↓ (mayor)</option>
+              <option value="amount-asc">Monto ↑ (menor)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="form-label small" for="searchInput">Buscar</label>
+            <input type="text" class="form-input small" id="searchInput"
+                   placeholder="Buscar gasto…" />
+          </div>
+        </div>
+
+        <!-- Lista de gastos -->
+        <div class="card">
+          <h2 class="card-title">
+            <span class="card-icon">📋</span> Mis gastos
+            <span class="expense-count" id="expenseCount">0 gastos</span>
+          </h2>
+          <div id="expenseList" class="expense-list">
+            <div class="empty-state">
+              <span class="empty-icon">💸</span>
+              <p>No hay gastos registrados.<br>¡Agrega tu primer gasto!</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfico por categoría -->
+        <div class="card">
+          <h2 class="card-title">
+            <span class="card-icon">📊</span> Distribución por categoría
+          </h2>
+          <div id="categoryChart" class="category-chart">
+            <p class="empty-hint">Sin datos para mostrar.</p>
+          </div>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===================== MODAL: Ingreso ===================== -->
+  <div class="modal-overlay hidden" id="incomeModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 class="modal-title">Ingreso mensual</h3>
+      <div class="form-group">
+        <label class="form-label" for="incomeInput">Monto total cobrado este mes</label>
+        <input type="number" class="form-input" id="incomeInput"
+               placeholder="0,00" min="0" step="0.01" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelIncomeBtn">Cancelar</button>
+        <button class="btn-primary"   id="saveIncomeBtn">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: Editar gasto ===================== -->
+  <div class="modal-overlay hidden" id="editModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 class="modal-title">Editar gasto</h3>
+      <div class="form-group">
+        <label class="form-label" for="editDesc">Descripción</label>
+        <input type="text" class="form-input" id="editDesc" maxlength="80" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="editAmount">Monto</label>
+          <input type="number" class="form-input" id="editAmount" min="0" step="0.01" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editDate">Fecha</label>
+          <input type="date" class="form-input" id="editDate" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="editCategory">Categoría</label>
+        <input type="text" class="form-input" id="editCategory" maxlength="40"
+               placeholder="Ej: Alimentación, Transporte…" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelEditBtn">Cancelar</button>
+        <button class="btn-primary"   id="saveEditBtn">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: Editar ahorro ===================== -->
+  <div class="modal-overlay hidden" id="editSavingModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 class="modal-title">Editar ahorro</h3>
+      <div class="form-group">
+        <label class="form-label" for="editSavingName">Cuenta / descripción</label>
+        <input type="text" class="form-input" id="editSavingName" maxlength="60" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="editSavingType">Tipo</label>
+          <select class="form-input" id="editSavingType">
+            <option value="banco">🏦 Cuenta bancaria</option>
+            <option value="virtual">📲 Billetera virtual</option>
+            <option value="efectivo">💵 Efectivo</option>
+            <option value="otro">📦 Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="editSavingAmount">Monto</label>
+          <input type="number" class="form-input" id="editSavingAmount" min="0" step="0.01" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="cancelEditSavingBtn">Cancelar</button>
+        <button class="btn-primary"   id="saveEditSavingBtn">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== TOAST ===================== -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
