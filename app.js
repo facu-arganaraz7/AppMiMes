@@ -28,7 +28,9 @@ function el(id) {
 
 function todayMonthKey() {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const year = Math.max(2026, now.getFullYear());
+  const month = (year === 2026 && now.getFullYear() < 2026) ? 1 : now.getMonth() + 1;
+  return `${year}-${String(month).padStart(2, '0')}`;
 }
 
 function todayISO() {
@@ -147,6 +149,20 @@ function savingTypeName(type) {
   return map[type] || type;
 }
 
+/** 
+ * Verifica si una fecha está en el rango permitido:
+ * Desde 01/01/2026 hasta hoy (inclusive).
+ */
+function isDateInRange(isoDate) {
+  if (!isoDate) return false;
+  const date  = new Date(isoDate + 'T00:00:00');
+  const start = new Date(2026, 0, 1);
+  const end   = new Date();
+  // Normalizamos end a fin del día para incluir hoy
+  end.setHours(23, 59, 59, 999);
+  return date >= start && date <= end;
+}
+
 /* ============================================================
    TOAST
    ============================================================ */
@@ -168,6 +184,20 @@ function showToast(msg, type = '') {
 function changeMonth(delta) {
   const [y, m] = state.currentMonth.split('-').map(Number);
   const date = new Date(y, m - 1 + delta, 1);
+  
+  // No permitir navegar antes de enero de 2026
+  if (date.getFullYear() < 2026) {
+    showToast('Solo se permiten datos desde 2026', 'info');
+    return;
+  }
+
+  // No permitir navegar al futuro (opcional, pero recomendado)
+  const today = new Date();
+  if (date > new Date(today.getFullYear(), today.getMonth(), 1)) {
+    showToast('No se puede navegar al futuro', 'info');
+    return;
+  }
+
   state.currentMonth =
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
   renderAll();
@@ -178,7 +208,8 @@ function changeMonth(delta) {
    ============================================================ */
 
 function calcSummary() {
-  const { income, expenses } = monthData();
+  const { income, expenses: allExpenses } = monthData();
+  const expenses = allExpenses.filter(e => isDateInRange(e.date));
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
   const balance = income - totalExpenses;
   return { income, totalExpenses, balance };
@@ -366,6 +397,12 @@ function addExpense() {
     el('formError').classList.remove('hidden');
     return;
   }
+  
+  if (!isDateInRange(date)) {
+    showToast('⚠ La fecha debe estar entre 01/01/2026 y hoy', 'error');
+    return;
+  }
+
   el('formError').classList.add('hidden');
 
   monthData().expenses.push({
@@ -420,6 +457,11 @@ function saveEditExpense() {
     showToast('⚠ Completá todos los campos', 'error');
     return;
   }
+  
+  if (!isDateInRange(date)) {
+    showToast('⚠ La fecha debe estar entre 01/01/2026 y hoy', 'error');
+    return;
+  }
 
   const expenses = monthData().expenses;
   const idx = expenses.findIndex(e => e.id === state.editingExpenseId);
@@ -460,7 +502,7 @@ function filteredExpenses() {
   const sort   = el('sortBy').value;
   const search = el('searchInput').value.toLowerCase().trim();
 
-  let list = [...monthData().expenses];
+  let list = monthData().expenses.filter(e => isDateInRange(e.date));
 
   if (cat)    list = list.filter(e => e.category === cat);
   if (search) list = list.filter(e =>
@@ -544,7 +586,8 @@ function renderCategoryFilter() {
    ============================================================ */
 
 function renderAntList() {
-  const expenses = monthData().expenses;
+  const allExpenses = monthData().expenses;
+  const expenses = allExpenses.filter(e => isDateInRange(e.date));
   const wrap = el('antList');
 
   const groups = {};
@@ -588,7 +631,8 @@ function renderAntList() {
 const BAR_COLORS = ['c0','c1','c2','c3','c4','c5','c6','c7','c8','c9'];
 
 function renderCategoryChart() {
-  const expenses = monthData().expenses;
+  const allExpenses = monthData().expenses;
+  const expenses = allExpenses.filter(e => isDateInRange(e.date));
   const wrap = el('categoryChart');
 
   if (expenses.length === 0) {
@@ -624,6 +668,22 @@ function renderCategoryChart() {
    ============================================================ */
 
 function renderAll() {
+  const [y, m] = state.currentMonth.split('-').map(Number);
+  const curDate = new Date(y, m - 1, 1);
+  const today = new Date();
+  const nextDate = new Date(y, m, 1);
+
+  // Deshabilitar botón previo si estamos en Enero 2026
+  el('prevMonth').disabled = (y <= 2026 && m <= 1);
+  el('prevMonth').style.opacity = (y <= 2026 && m <= 1) ? '0.3' : '1';
+  el('prevMonth').style.cursor = (y <= 2026 && m <= 1) ? 'not-allowed' : 'pointer';
+
+  // Deshabilitar botón siguiente si estamos en el mes actual
+  const isFuture = nextDate > new Date(today.getFullYear(), today.getMonth(), 1);
+  el('nextMonth').disabled = isFuture;
+  el('nextMonth').style.opacity = isFuture ? '0.3' : '1';
+  el('nextMonth').style.cursor = isFuture ? 'not-allowed' : 'pointer';
+
   el('monthLabel').textContent = monthName(state.currentMonth);
   renderSummary();
   renderCategoryFilter();
@@ -640,7 +700,8 @@ function renderAll() {
 function exportPDF() {
   const { income, totalExpenses, balance } = calcSummary();
   const month    = monthName(state.currentMonth);
-  const expenses = monthData().expenses;
+  const allExpenses = monthData().expenses;
+  const expenses = allExpenses.filter(e => isDateInRange(e.date));
   const savings  = monthData().savings;
 
   // Gastos por categoría
@@ -873,12 +934,27 @@ function initEvents() {
   });
 }
 
-/* ============================================================
+/* ============================================
    INICIALIZACIÓN
-   ============================================================ */
+   ============================================ */
+
+/** Configura los límites de fecha permitidos en los inputs (2026 - Hoy) */
+function setupDateInputs() {
+  const min = '2026-01-01';
+  const max = todayISO();
+  
+  ['expDate', 'editDate'].forEach(id => {
+    const input = el(id);
+    if (input) {
+      input.min = min;
+      input.max = max;
+    }
+  });
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   loadData();
+  setupDateInputs();
   el('expDate').value = todayISO();
   initEvents();
   renderAll();
